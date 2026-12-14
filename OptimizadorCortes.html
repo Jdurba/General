@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Optimizador de cortes · Adinor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/highs@1.16.0/build/highs.js"></script>
+<style>
+  :root { --osc: #2D3A4B; --gris: #d7d8d6; --borde: #b7b8b6; --txt: #333; --fondo: #f2f2f0; --acento: #b85c38; --ok: #2e7d4f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Jost', sans-serif; color: var(--txt); background: var(--fondo); }
+  header { background: var(--osc); color: #fff; padding: 20px 28px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+  header img { height: 52px; justify-self: start; }
+  header h1 { margin: 0; font-weight: 500; font-size: 26px; letter-spacing: .5px; text-align: center; }
+  main { max-width: 1100px; margin: 24px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .card { background: #fff; border: 1px solid #ddd; border-radius: 6px; overflow: hidden; }
+  .card h2 { margin: 0; padding: 8px 16px; font-size: 14px; font-weight: 500; text-transform: uppercase; letter-spacing: .6px; background: var(--gris); border-bottom: 1px solid var(--borde); }
+  .card .cuerpo { padding: 16px; }
+  .ancho { grid-column: 1 / -1; }
+  label { display: block; font-size: 13px; margin-bottom: 4px; color: #555; }
+  input, textarea { font-family: inherit; font-size: 15px; padding: 7px 9px; border: 1px solid #ccc; border-radius: 4px; width: 100%; }
+  input:focus, textarea:focus { outline: none; border-color: var(--osc); }
+  textarea { resize: vertical; min-height: 58px; }
+  .fila { display: grid; gap: 12px; margin-bottom: 12px; align-items: end; }
+  .f3b { grid-template-columns: 1fr 1.3fr 0.7fr; }
+  .f2 { grid-template-columns: 1fr 1fr; } .f31 { grid-template-columns: 3fr 1.3fr; } .f3 { grid-template-columns: 1fr 1fr 1fr; }
+  .nota { font-size: 13px; color: #666; margin-top: 4px; }
+  table.piezas { width: 100%; border-collapse: collapse; }
+  table.piezas th { font-size: 12px; font-weight: 500; text-align: left; color: #666; padding: 0 6px 6px; }
+  table.piezas td { padding: 3px 6px; }
+  table.piezas td.n { width: 28px; color: #999; font-size: 13px; }
+  table.piezas td.x { width: 36px; }
+  .btn { font-family: inherit; font-size: 15px; border: none; border-radius: 4px; padding: 9px 18px; cursor: pointer; background: var(--osc); color: #fff; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.sec { background: #fff; color: var(--osc); border: 1px solid var(--osc); }
+  .btn.mini { padding: 4px 9px; font-size: 14px; background: none; color: #999; }
+  .btn.mini:hover { color: #c33; }
+  .acciones { display: flex; gap: 12px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  #estado { font-size: 14px; color: #666; }
+  #error { display: none; background: #fdecea; border: 1px solid #f5c2bd; color: #8a1f14; padding: 10px 14px; border-radius: 4px; margin-top: 12px; font-size: 14px; }
+  #resultado { display: none; }
+  #resultado.obsoleto .cuerpo { opacity: .35; pointer-events: none; }
+  #avisoObs { display: none; padding: 8px 16px; background: #fff4e5; color: #8a5300; font-size: 14px; border-bottom: 1px solid #f0d9b5; }
+  #resultado.obsoleto #avisoObs { display: block; }
+  .kpis { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .kpi { border: 1px solid #e3e3e3; border-radius: 6px; padding: 10px 14px; }
+  .kpi .v { font-size: 26px; font-weight: 500; color: var(--osc); }
+  .kpi.grande .v { font-size: 38px; }
+  .kpi .t { font-size: 12px; color: #777; text-transform: uppercase; letter-spacing: .5px; }
+  .sello { display: inline-block; font-size: 13px; padding: 2px 8px; border-radius: 10px; margin-top: 4px; }
+  .sello.ok { background: #e3f3e9; color: var(--ok); } .sello.no { background: #fff4e5; color: #8a5300; }
+  .esq { border-top: 1px solid #eee; padding: 12px 0; }
+  .esq-cab { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .esq-cab b { font-weight: 600; color: var(--osc); font-size: 16px; }
+  .esq-cab .cnt { font-size: 18px; font-weight: 500; }
+  .barra { display: flex; height: 30px; border: 1px solid #999; background: #fff; }
+  .barra > div { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; overflow: hidden; white-space: nowrap; }
+  .barra .gap { background: repeating-linear-gradient(45deg, #ccc 0 3px, #eee 3px 6px); }
+  .barra .pz { background: #dfe5ec; border-right: 2px solid var(--osc); }
+  .barra .pz.c2 { background: #eef0e6; } .barra .pz.c3 { background: #f3e9e1; } .barra .pz.c4 { background: #e7eef0; }
+  .barra .so { background: #fff; color: #999; }
+  .esq-det { font-size: 14px; margin-top: 6px; color: #555; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header><img id="logoCab" alt="Adinor"><h1>Optimizador de cortes</h1><div></div></header>
+
+<main>
+  <section class="card">
+    <h2>Datos del cálculo</h2>
+    <div class="cuerpo">
+      <div class="fila f31">
+        <div><label for="perfil">Perfil / referencia</label><input id="perfil" autocomplete="off"></div>
+        <div><label for="pedido">Pedido</label><input id="pedido" autocomplete="off"></div>
+      </div>
+      <div class="fila f31">
+        <div><label for="cliente">Cliente</label><input id="cliente" autocomplete="off"></div>
+        <div><label for="fecha">Fecha</label><input id="fecha" type="date"></div>
+      </div>
+      <div><label for="obs">Observaciones</label><textarea id="obs"></textarea></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Barra</h2>
+    <div class="cuerpo">
+      <div class="fila f3b">
+        <div><label for="barra">Longitud de barra (mm)</label><input id="barra" class="calc" type="number" min="1" step="1" value="6000"></div>
+        <div><label for="recorte">Recorte en extremos (mm)</label><input id="recorte" class="calc" type="number" min="0" step="1" value="50"></div>
+        <div><label for="disco">Disco (mm)</label><input id="disco" class="calc" type="number" min="0" step="1" value="6"></div>
+      </div>
+      <div class="nota" id="notaUtil"></div>
+      <div class="nota">El recorte se aplica en cada extremo de la barra (dos veces), más un corte de disco en cada uno. Entre piezas, un corte de disco.</div>
+    </div>
+  </section>
+
+  <section class="card ancho">
+    <h2>Piezas</h2>
+    <div class="cuerpo">
+      <table class="piezas">
+        <thead><tr><th></th><th>Largo (mm)</th><th>Cantidad</th><th></th></tr></thead>
+        <tbody id="filas"></tbody>
+      </table>
+      <div class="acciones">
+        <button class="btn sec" id="btnAnadir" type="button">+ Añadir medida</button>
+        <button class="btn" id="btnCalcular" type="button">Calcular</button>
+        <span id="estado"></span>
+      </div>
+      <div id="error"></div>
+    </div>
+  </section>
+
+  <section class="card ancho" id="resultado">
+    <h2>Resultado</h2>
+    <div id="avisoObs">Has cambiado datos de la barra o de las piezas: vuelve a calcular.</div>
+    <div class="cuerpo">
+      <div class="kpis" id="kpis"></div>
+      <div id="esquemas"></div>
+      <div class="acciones"><button class="btn" id="btnPDF" type="button">Hoja de taller (PDF)</button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* =====================================================================
+   MÉTODO DE CÁLCULO (resumen)
+   - Todo se calcula en el navegador del usuario; no hay servidor propio.
+   - Solver: HiGHS (código abierto, Univ. de Edimburgo) compilado a WebAssembly.
+     Se descarga por CDN (jsDelivr, versión fijada highs@1.16.0, ~4 MB) la primera
+     vez que se pulsa Calcular y queda en caché. jsPDF también llega por CDN (cdnjs).
+   - Capacidad de barra: C = barra − 2·recorte − disco. Cada pieza ocupa largo + disco.
+   - Algoritmo (función optimizar):
+     1. Esquemas iniciales sencillos (una sola medida, llenado de mayor a menor).
+     2. Generación de columnas (Gilmore-Gomory): relajación lineal + mochila por
+        programación dinámica que busca nuevos esquemas hasta que ninguno mejora.
+        Su resultado redondeado hacia arriba es el MÍNIMO TEÓRICO de barras.
+     3. HiGHS resuelve el problema entero (barras enteras por esquema).
+     4. Si no llega al mínimo: redondeo + residuo, y enumeración de esquemas útiles
+        (fijación por coste reducido). Si aun así no baja, queda demostrado el óptimo.
+     5. Piezas justas: se quitan las sobreproducidas de las barras con más hueco,
+        para concentrar el sobrante en pocos retales grandes.
+   - Límite: unos 12 s por fase; si no se demuestra el óptimo, se avisa en pantalla y PDF.
+   ===================================================================== */
+// ===== MOTOR DE OPTIMIZACIÓN DE CORTES =====
+// Generación de columnas (LP) + programación entera (HiGHS) + enumeración con fijación por coste reducido.
+// piezas: [{largo, cant}] · barra, gap (por punta), disco en mm
+function optimizar(highs, piezas, barra, gap, disco, limiteSeg = 20) {
+  const k = disco;
+  const C = barra - 2 * gap - k;                      // capacidad: Σ(largo + disco) ≤ C
+  const it = piezas.map(p => ({ largo: p.largo, cant: p.cant, w: p.largo + k }));
+  const n = it.length;
+  for (const p of it) if (p.w > C) throw new Error(`La pieza de ${p.largo} mm no cabe: la barra útil es de ${C - k} mm.`);
+  const demanda = it.map(p => p.cant);
+  const ord = it.map((_, i) => i).sort((x, y) => it[y].w - it[x].w);
+
+  // ---- pool de patrones ----
+  const cols = [], claves = new Set();
+  const addCol = a => { const key = a.join(','); if (claves.has(key)) return false; claves.add(key); cols.push(a); return true; };
+  it.forEach((p, i) => { const a = Array(n).fill(0); a[i] = Math.min(p.cant, Math.floor(C / p.w)); addCol(a); });
+  for (const s of ord) {                               // voraz decreciente desde cada medida
+    const a = Array(n).fill(0); let r = C;
+    for (const i of [s, ...ord]) { const q = Math.min(it[i].cant - a[i], Math.floor(r / it[i].w)); if (q > 0) { a[i] += q; r -= q * it[i].w; } }
+    addCol(a);
+  }
+
+  const modelo = (entero, dem) => {
+    let s = 'Minimize\n obj: ' + cols.map((_, j) => `x${j}`).join(' + ') + '\nSubject To\n';
+    for (let i = 0; i < n; i++) {
+      const t = cols.map((a, j) => a[i] ? `${a[i]} x${j}` : null).filter(Boolean).join(' + ');
+      s += ` c${i}: ${t || '0 x0'} >= ${dem[i]}\n`;
+    }
+    if (entero) s += 'General\n ' + cols.map((_, j) => `x${j}`).join(' ') + '\n';
+    return s + 'End\n';
+  };
+  const cubre = (usos, dem) => dem.every((d, i) => usos.reduce((s, u) => s + u.a[i] * u.x, 0) >= d);
+  const lpSolve = dem => {
+    const r = highs.solve(modelo(false, dem));
+    if (r.Status !== 'Optimal') throw new Error('Fallo del solver (LP): ' + r.Status);
+    return r;
+  };
+  const ilpSolve = (dem, seg) => {
+    const r = highs.solve(modelo(true, dem), { time_limit: seg, mip_rel_gap: 0 });
+    if (!r.Columns || !['Optimal', 'Time limit reached'].includes(r.Status)) return null;
+    const usos = cols.map((a, j) => ({ a, x: Math.round(r.Columns['x' + j]?.Primal || 0) })).filter(u => u.x > 0);
+    if (!cubre(usos, dem)) return null;
+    return { usos, barras: usos.reduce((s, u) => s + u.x, 0), status: r.Status };
+  };
+
+  // mochila acotada: max Σ π_i a_i con Σ w_i a_i ≤ C, a_i ≤ tope_i
+  const mochila = (pi, tope) => {
+    const best = new Float64Array(C + 1), objs = [];
+    for (let i = 0; i < n; i++) { let q = tope[i], m = 1; while (q > 0) { const t = Math.min(m, q); objs.push({ i, t, w: t * it[i].w, v: t * pi[i] }); q -= t; m *= 2; } }
+    const take = objs.map(() => new Uint8Array(C + 1));
+    objs.forEach((o, oi) => { for (let c = C; c >= o.w; c--) { const v = best[c - o.w] + o.v; if (v > best[c] + 1e-12) { best[c] = v; take[oi][c] = 1; } } });
+    const a = Array(n).fill(0); let c = C;
+    for (let oi = objs.length - 1; oi >= 0; oi--) if (take[oi][c]) { a[objs[oi].i] += objs[oi].t; c -= objs[oi].w; }
+    return { valor: best[C], a };
+  };
+  const generar = dem => {
+    let lp;
+    for (let iter = 0; iter < 1000; iter++) {
+      lp = lpSolve(dem);
+      const { valor, a } = mochila(lp.Rows.map(r => Math.max(0, r.Dual)), dem);
+      if (valor <= 1 + 1e-9 || !addCol(a)) break;
+    }
+    return lp;
+  };
+
+  // ---- 1. relajación lineal → mínimo teórico ----
+  const lp = generar(demanda);
+  const minimo = Math.ceil(lp.ObjectiveValue - 1e-6);
+  const pi = lp.Rows.map(r => Math.max(0, r.Dual));
+  const lpX = cols.map((_, j) => lp.Columns['x' + j]?.Primal || 0);
+
+  // ---- 2. entero sobre el pool ----
+  let mejor = null;
+  const probar = s => { if (s && (!mejor || s.barras < mejor.barras)) mejor = s; };
+  probar(ilpSolve(demanda, limiteSeg / 4));
+
+  // ---- 3. redondeo del LP + residuo resuelto aparte ----
+  if (!mejor || mejor.barras > minimo) {
+    const base = cols.map((a, j) => ({ a, x: Math.floor(lpX[j] + 1e-9) })).filter(u => u.x > 0);
+    const res = demanda.map((d, i) => Math.max(0, d - base.reduce((s, u) => s + u.a[i] * u.x, 0)));
+    let sub = { usos: [] };
+    if (res.some(q => q > 0)) { generar(res); sub = ilpSolve(res, limiteSeg / 4); }
+    if (sub) {
+      const usos = [...base, ...sub.usos];
+      probar({ usos, barras: usos.reduce((s, u) => s + u.x, 0), status: 'Heuristic' });
+    }
+  }
+
+  // ---- 4. enumeración exacta: patrones maximales con coste reducido ≤ umbral ----
+  // Un patrón con coste reducido > (mejor-1) − LP no puede estar en una solución mejor.
+  let demostrado = !!mejor && mejor.barras === minimo;
+  if (!demostrado) {
+    const umbral = ((mejor ? mejor.barras : 1e9) - 1) - lp.ObjectiveValue + 1e-7;
+    const suf = Array(n + 1).fill(0);
+    for (let kk = n - 1; kk >= 0; kk--) { const i = ord[kk]; suf[kk] = suf[kk + 1] + pi[i] * Math.min(demanda[i], Math.floor(C / it[i].w)); }
+    const a = Array(n).fill(0); let hojas = 0, completo = true, nuevas = 0;
+    (function rec(kk, r, val) {
+      if (!completo || 1 - val - suf[kk] > umbral) return;
+      if (kk === n) {
+        if (++hojas > 4e6 || nuevas > 20000) { completo = false; return; }
+        for (let i = 0; i < n; i++) if (a[i] < demanda[i] && it[i].w <= r) return;   // no maximal
+        if (addCol(a.slice())) nuevas++;
+        return;
+      }
+      const i = ord[kk], mx = Math.min(demanda[i], Math.floor(r / it[i].w));
+      for (let q = mx; q >= 0; q--) { a[i] = q; rec(kk + 1, r - q * it[i].w, val + q * pi[i]); }
+      a[i] = 0;
+    })(0, C, 0);
+    const s = ilpSolve(demanda, limiteSeg);
+    probar(s);
+    demostrado = !!mejor && (mejor.barras === minimo || (completo && !!s && s.status === 'Optimal' && s.barras === mejor.barras));
+  }
+  if (!mejor) throw new Error('No se encontró solución.');
+
+  // ---- 5. piezas justas: quitar sobrantes concentrándolos en la barra con más hueco ----
+  let usos = mejor.usos.map(u => ({ a: u.a.slice(), x: u.x }));
+  const libre = a => C - a.reduce((s, q, i) => s + q * it[i].w, 0);
+  const prod = Array(n).fill(0); usos.forEach(u => u.a.forEach((q, i) => prod[i] += q * u.x));
+  const quitar = it.map((p, i) => ({ i, q: prod[i] - p.cant })).filter(o => o.q > 0).sort((x, y) => it[y.i].w - it[x.i].w);
+  for (const o of quitar) for (let r = 0; r < o.q; r++) {
+    let m = null;
+    for (const u of usos) if (u.x > 0 && u.a[o.i] > 0 && (!m || libre(u.a) > libre(m.a))) m = u;
+    m.x--;
+    const na = m.a.slice(); na[o.i]--;
+    const ex = usos.find(u => u.x > 0 && u.a.join(',') === na.join(','));
+    if (ex) ex.x++; else usos.push({ a: na, x: 1 });
+  }
+  usos = usos.filter(u => u.x > 0 && u.a.some(q => q > 0));
+
+  const util = barra - 2 * (gap + k);
+  const esquemas = usos.map(u => {
+    const cortes = [];
+    ord.forEach(i => { for (let q = 0; q < u.a[i]; q++) cortes.push(it[i].largo); });
+    const usado = cortes.reduce((s, l) => s + l, 0) + Math.max(0, cortes.length - 1) * k;
+    return { barras: u.x, cortes, sobrante: util - usado };
+  }).sort((a, b) => b.barras - a.barras || a.sobrante - b.sobrante);
+
+  const barras = esquemas.reduce((s, e) => s + e.barras, 0);
+  const material = it.reduce((s, p) => s + p.largo * p.cant, 0);
+  return { barras, minimo, optimo: demostrado, esquemas, aprovechamiento: material / (barras * barra), util };
+}
+
+// ===== INTERFAZ =====
+const MAX_FILAS = 10;
+const HIGHS_URL = 'https://cdn.jsdelivr.net/npm/highs@1.16.0/build/';
+const RUTA_IMG = 'img/';
+const LOGO_BLANCO = RUTA_IMG + 'LogoAdinorBlanco.png';
+const LOGO_NEGRO = RUTA_IMG + 'LOGO_2025_Negro.png';
+const $ = id => document.getElementById(id);
+let highsMod = null, ultimo = null;
+
+const fmt = n => n.toLocaleString('es-ES');
+const LETRA = i => i < 26 ? String.fromCharCode(65 + i) : 'A' + String.fromCharCode(65 + i - 26);
+
+function agrupar(cortes) {                 // [700,700,400,400,400] → "2 × 700 · 3 × 400"
+  const g = [];
+  cortes.forEach(l => { const u = g[g.length - 1]; if (u && u.l === l) u.n++; else g.push({ l, n: 1 }); });
+  return g.map(x => `${x.n} × ${fmt(x.l)}`).join(' · ');
+}
+
+function nuevaFila(largo = '', cant = '') {
+  const tb = $('filas');
+  if (tb.rows.length >= MAX_FILAS) return;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td class="n"></td>
+    <td><input class="calc largo" type="number" min="1" step="1" value="${largo}"></td>
+    <td><input class="calc cant" type="number" min="1" step="1" value="${cant}"></td>
+    <td class="x"><button class="btn mini" type="button" title="Quitar">✕</button></td>`;
+  tr.querySelector('button').onclick = () => { tr.remove(); if (!tb.rows.length) nuevaFila(); numerar(); marcarObsoleto(); };
+  tb.appendChild(tr);
+  numerar();
+}
+function numerar() {
+  [...$('filas').rows].forEach((r, i) => r.cells[0].textContent = i + 1);
+  $('btnAnadir').disabled = $('filas').rows.length >= MAX_FILAS;
+}
+
+function actualizarUtil() {
+  const L = +$('barra').value, g = +$('recorte').value, k = +$('disco').value;
+  $('notaUtil').textContent = L > 0 ? `Longitud útil: ${fmt(L - 2 * (g + k))} mm` : '';
+}
+function marcarObsoleto() { if (ultimo) { $('resultado').classList.add('obsoleto'); $('btnPDF').disabled = true; } }
+
+function leerDatos() {
+  const L = Number($('barra').value), g = Number($('recorte').value), k = Number($('disco').value);
+  const entero = v => Number.isInteger(v);
+  if (!(L > 0) || !entero(L)) throw new Error('Indica una longitud de barra válida (mm enteros).');
+  if (!(g >= 0) || !entero(g)) throw new Error('El recorte en extremos debe ser un número entero ≥ 0.');
+  if (!(k >= 0) || !entero(k)) throw new Error('El disco debe ser un número entero ≥ 0.');
+  const mapa = new Map();
+  [...$('filas').rows].forEach((r, i) => {
+    const ls = r.querySelector('.largo').value.trim(), cs = r.querySelector('.cant').value.trim();
+    if (!ls && !cs) return;
+    const l = Number(ls), c = Number(cs);
+    if (!(l > 0) || !entero(l)) throw new Error(`Fila ${i + 1}: largo no válido.`);
+    if (!(c > 0) || !entero(c)) throw new Error(`Fila ${i + 1}: cantidad no válida.`);
+    mapa.set(l, (mapa.get(l) || 0) + c);   // medidas repetidas se suman
+  });
+  if (!mapa.size) throw new Error('Introduce al menos una medida con su cantidad.');
+  const piezas = [...mapa].map(([largo, cant]) => ({ largo, cant })).sort((a, b) => b.largo - a.largo);
+  return { L, g, k, piezas };
+}
+
+function mostrarError(msg) { $('error').textContent = msg; $('error').style.display = msg ? 'block' : 'none'; }
+
+async function calcular() {
+  mostrarError('');
+  let d;
+  try { d = leerDatos(); } catch (e) { mostrarError(e.message); return; }
+  $('btnCalcular').disabled = true;
+  try {
+    if (!highsMod) {
+      $('estado').textContent = 'Cargando motor de cálculo…';
+      highsMod = await Module({ locateFile: f => HIGHS_URL + f });
+    }
+    $('estado').textContent = 'Calculando…';
+    await new Promise(r => setTimeout(r, 30));
+    const t0 = performance.now();
+    const r = optimizar(highsMod, d.piezas, d.L, d.g, d.k, 12);
+    ultimo = { ...d, r, seg: (performance.now() - t0) / 1000 };
+    pintar();
+    $('estado').textContent = `Calculado en ${ultimo.seg.toFixed(1)} s`;
+  } catch (e) {
+    mostrarError(e.message || String(e));
+    $('estado').textContent = '';
+    if (/abort|memory|RuntimeError/i.test(String(e))) highsMod = null;   // reinicia el motor si falló
+  } finally { $('btnCalcular').disabled = false; }
+}
+
+function pintar() {
+  const { r, L, g, k, piezas } = ultimo;
+  const totPz = piezas.reduce((s, p) => s + p.cant, 0);
+  const sello = r.optimo
+    ? '<span class="sello ok">Óptimo demostrado</span>'
+    : `<span class="sello no">Sin demostrar: puede sobrar ${r.barras - r.minimo === 1 ? '1 barra' : (r.barras - r.minimo) + ' barras'}</span>`;
+  $('kpis').innerHTML = `
+    <div class="kpi grande"><div class="t">Barras necesarias</div><div class="v">${fmt(r.barras)}</div>${sello}</div>
+    <div class="kpi"><div class="t">Mínimo teórico</div><div class="v">${fmt(r.minimo)}</div></div>
+    <div class="kpi"><div class="t">Aprovechamiento</div><div class="v">${(r.aprovechamiento * 100).toFixed(1)} %</div></div>
+    <div class="kpi"><div class="t">Piezas</div><div class="v">${fmt(totPz)}</div></div>`;
+  const color = new Map(piezas.map((p, i) => [p.largo, 'c' + (i % 4 + 1)]));
+  $('esquemas').innerHTML = r.esquemas.map((e, i) => {
+    const pct = mm => (mm / L * 100) + '%';
+    const segs = [`<div class="gap" style="width:${pct(g + k)}"></div>`];
+    e.cortes.forEach((l, j) => segs.push(`<div class="pz ${color.get(l)}" style="width:${pct(l + (j < e.cortes.length - 1 ? k : 0))}">${l}</div>`));
+    if (e.sobrante > 0) segs.push(`<div class="so" style="width:${pct(e.sobrante)}">${e.sobrante >= L * 0.04 ? e.sobrante : ''}</div>`);
+    segs.push(`<div class="gap" style="width:${pct(g + k)}"></div>`);
+    return `<div class="esq">
+      <div class="esq-cab"><b>Esquema ${LETRA(i)}</b><span class="cnt">${fmt(e.barras)} ${e.barras === 1 ? 'barra' : 'barras'}</span></div>
+      <div class="barra">${segs.join('')}</div>
+      <div class="esq-det">Cortes: ${agrupar(e.cortes)} &nbsp;·&nbsp; Sobrante: ${fmt(e.sobrante)} mm</div>
+    </div>`;
+  }).join('');
+  $('resultado').style.display = 'block';
+  $('resultado').classList.remove('obsoleto');
+  $('btnPDF').disabled = false;
+  $('resultado').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ===== PDF HOJA DE TALLER =====
+// Logo para el PDF: JPEG sobre blanco, dimensionado al recuadro (200 dpi). Se carga una vez.
+let logoPDF;
+function cargarLogoPDF(altoMM) {
+  if (logoPDF !== undefined) return Promise.resolve(logoPDF);
+  return new Promise(res => {
+    const im = new Image();
+    im.onload = () => {
+      const anchoMM = altoMM * im.naturalWidth / im.naturalHeight;
+      const px = mm => Math.round(mm / 25.4 * 200);
+      const cv = document.createElement('canvas'); cv.width = px(anchoMM); cv.height = px(altoMM);
+      const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.drawImage(im, 0, 0, cv.width, cv.height);
+      logoPDF = { data: cv.toDataURL('image/jpeg', 0.85), w: anchoMM, h: altoMM };
+      res(logoPDF);
+    };
+    im.onerror = () => { logoPDF = null; res(null); };
+    im.src = LOGO_NEGRO;
+  });
+}
+
+async function hojaTaller() {
+  if (!ultimo) return;
+  const ventana = window.open('', '_blank');        // se abre ya para que el navegador no la bloquee
+  const logo = await cargarLogoPDF(13.5);
+  const { r, L, g, k, piezas } = ultimo;
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  const W = 210, H = 297, M = 15, AN = W - 2 * M;
+  const OSC = [45, 58, 75];
+  const fechaTxt = $('fecha').value ? $('fecha').value.split('-').reverse().join('/') : '';
+  let y;
+
+  const cabecera = () => {
+    if (logo) doc.addImage(logo.data, 'JPEG', M, 9, logo.w, logo.h, 'logo');
+    else { doc.setFont('helvetica', 'bold'); doc.setFontSize(14); doc.setTextColor(30); doc.text('ADINOR', M, 20); }
+    doc.setTextColor(...OSC); doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+    doc.text('HOJA DE CORTE', W - M, 20, { align: 'right' });
+    doc.setDrawColor(...OSC); doc.setLineWidth(0.7); doc.line(M, 25.5, W - M, 25.5);
+    y = 33;
+  };
+  const banda = (txt, der) => {
+    doc.setFillColor(215, 216, 214); doc.setDrawColor(183, 184, 182); doc.setLineWidth(0.2);
+    doc.rect(M, y, AN, 7, 'FD');
+    doc.setTextColor(51); doc.setFont('helvetica', 'bold'); doc.setFontSize(10);
+    doc.text(txt, M + 2.5, y + 4.9);
+    if (der) doc.text(der, W - M - 2.5, y + 4.9, { align: 'right' });
+    y += 10;
+  };
+  const salto = alto => { if (y + alto > H - 16) { doc.addPage(); cabecera(); } };
+  const par = (et, val, x, yy, anchoEt = 26) => {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110); doc.text(et, x, yy);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(30); doc.text(val || '—', x + anchoEt, yy);
+  };
+
+  // Filas repartidas en múltiplos de 10 (202 → 70 + 70 + 62) para no dejar una fila casi vacía
+  const porFila = N => N <= POR_FILA ? N : Math.ceil(N / Math.ceil(N / POR_FILA) / 10) * 10;
+  // Regla 0…N: marca en cada barra (si cabe), cada 5 y cada 10, con números
+  const escala = N => {
+    const pf = porFila(N), esc = AN / pf;                         // mm por barra
+    const paso = [1, 5, 10, 20, 50].find(p => p * esc >= 7) || 100; // separación de números
+    const tick = esc >= 1.2 ? 1 : 5;
+    for (let ini = 0; ini < N; ini += pf) {
+      const fin = Math.min(N, ini + pf), x0 = M, hB = 4.5;
+      doc.setDrawColor(90); doc.setLineWidth(0.3);
+      doc.rect(x0, y, (fin - ini) * esc, hB, 'S');
+      doc.setFontSize(7); doc.setTextColor(60);
+      for (let b = ini; b <= fin; b += tick) {
+        const x = x0 + (b - ini) * esc;
+        const largo = b % 10 === 0 ? 2.6 : b % 5 === 0 ? 1.8 : 1;
+        doc.setLineWidth(b % 10 === 0 ? 0.3 : 0.15);
+        doc.line(x, y + hB, x, y + hB + largo);
+        if (b % paso === 0 && b !== fin && (fin - b) * esc >= 6) doc.text(String(b), x, y + hB + 5.3, { align: 'center' });
+      }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(30);
+      doc.text(String(fin), x0 + (fin - ini) * esc, y + hB + 5.3, { align: 'center' });
+      doc.setFont('helvetica', 'normal');
+      y += ALTO_FILA;
+    }
+  };
+
+  cabecera();
+  // Datos
+  // columna ancha (perfil, cliente) y estrecha (pedido, fecha), como el formulario
+  const XD = M + 128, ANCHO_IZQ = XD - M - 26 - 4, ANCHO_DER = W - M - XD - 24;
+  const corta = (txt, ancho) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); return doc.splitTextToSize(txt || '', ancho); };
+  par('Perfil / ref.', corta($('perfil').value.trim(), ANCHO_IZQ)[0], M, y);
+  par('Pedido / obra', corta($('pedido').value.trim(), ANCHO_DER)[0], XD, y, 24);
+  y += 6;
+  const linCli = corta($('cliente').value.trim(), ANCHO_IZQ).slice(0, 2);
+  par('Cliente', linCli[0], M, y);
+  if (linCli[1]) { doc.text(linCli[1], M + 26, y + 4.6); }
+  par('Fecha', fechaTxt, XD, y, 24);
+  y += 6 + (linCli[1] ? 4.6 : 0);
+  const obs = $('obs').value.trim();
+  if (obs) {
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110); doc.text('Observaciones', M, y);
+    doc.setTextColor(30); doc.setFontSize(10);
+    const lin = doc.splitTextToSize(obs, AN - 26);
+    doc.text(lin, M + 26, y); y += lin.length * 4.6 + 1.5;
+  }
+  y += 2;
+
+  // Resumen
+  banda('RESUMEN');
+  doc.setTextColor(...OSC); doc.setFont('helvetica', 'bold'); doc.setFontSize(26);
+  doc.text(fmt(r.barras), M, y + 9);
+  const anchoNum = doc.getTextWidth(fmt(r.barras));
+  doc.setFontSize(11); doc.setTextColor(51); doc.text(`barras de ${fmt(L)} mm`, M + anchoNum + 3, y + 9);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(90);
+  doc.text(r.optimo ? 'Óptimo demostrado' : `Mínimo teórico ${fmt(r.minimo)} (sin demostrar)`, M, y + 14.5);
+  doc.text(`Aprovechamiento ${(r.aprovechamiento * 100).toFixed(1)} %`, M, y + 19);
+  doc.text(`Recorte en extremos ${g} mm (×2) · Disco ${k} mm · Útil ${fmt(r.util)} mm`, M, y + 23.5);
+  // tabla de piezas pedidas
+  const tx = M + 110;
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(51);
+  doc.text('Largo (mm)', tx, y + 3); doc.text('Cantidad', tx + 60, y + 3, { align: 'right' });
+  doc.setDrawColor(200); doc.setLineWidth(0.2); doc.line(tx, y + 4.5, tx + 60, y + 4.5);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(30);
+  piezas.forEach((p, i) => { const yy = y + 9 + i * 4.8; doc.text(fmt(p.largo), tx, yy); doc.text(fmt(p.cant), tx + 60, yy, { align: 'right' }); });
+  y += Math.max(27, 9 + piezas.length * 4.8) + 4;
+
+  // Esquemas
+  // Escala de conteo: filas de hasta 100 barras; se tacha hasta las barras cortadas
+  const POR_FILA = 100, ALTO_FILA = 11;
+  r.esquemas.forEach((e, i) => {
+    const filasEsc = Math.ceil(e.barras / porFila(e.barras));
+    const alto = 10 + 22 + 6 + filasEsc * ALTO_FILA + 6;
+    salto(alto);
+    banda(`ESQUEMA ${LETRA(i)}`, `${fmt(e.barras)} ${e.barras === 1 ? 'BARRA' : 'BARRAS'}`);
+
+    // dibujo de barra a escala
+    const s = AN / L, hB = 9;
+    const tramo = (x0, mm, fill, txt) => {
+      const w = mm * s;
+      if (fill === 'gap') { doc.setFillColor(205); doc.rect(x0, y, w, hB, 'F'); }
+      else { doc.setFillColor(...fill); doc.setDrawColor(...OSC); doc.setLineWidth(0.3); doc.rect(x0, y, w, hB, 'FD'); }
+      if (txt) { doc.setFontSize(7.5); doc.setTextColor(30); if (doc.getTextWidth(txt) < w - 1) doc.text(txt, x0 + w / 2, y + hB / 2 + 1.2, { align: 'center' }); }
+      return x0 + w;
+    };
+    let x = tramo(M, g + k, 'gap');
+    const tonos = [[223, 229, 236], [238, 240, 230], [243, 233, 225], [231, 238, 240]];
+    const idx = new Map(piezas.map((p, j) => [p.largo, j % 4]));
+    e.cortes.forEach((l, j) => { x = tramo(x, l, tonos[idx.get(l)], String(l)); if (j < e.cortes.length - 1) x += k * s; });
+    if (e.sobrante > 0) { doc.setFontSize(7.5); doc.setTextColor(140); const w = e.sobrante * s; if (doc.getTextWidth(String(e.sobrante)) < w - 1) doc.text(String(e.sobrante), x + w / 2, y + hB / 2 + 1.2, { align: 'center' }); x += w; }
+    tramo(M + AN - (g + k) * s, g + k, 'gap');
+    doc.setDrawColor(120); doc.setLineWidth(0.3); doc.rect(M, y, AN, hB, 'S');
+    y += hB + 5;
+
+    // detalle
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110); doc.text('Cortes en orden', M, y);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(30);
+    const linCortes = doc.splitTextToSize(agrupar(e.cortes), AN - 70);
+    doc.text(linCortes, M + 28, y);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(110);
+    doc.text(`Sobrante ${fmt(e.sobrante)} mm`, W - M, y, { align: 'right' });
+    y += Math.max(1, linCortes.length) * 4.6 + 2;
+
+    // escala de conteo
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(110);
+    doc.text('Tachar hasta las barras cortadas', M, y);
+    y += 2;
+    escala(e.barras);
+    y += 4;
+  });
+
+  // pies de página
+  const tot = doc.getNumberOfPages();
+  for (let p = 1; p <= tot; p++) {
+    doc.setPage(p);
+    doc.setDrawColor(200); doc.setLineWidth(0.2); doc.line(M, H - 12, W - M, H - 12);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(120);
+    doc.text(`${$('perfil').value.trim() || 'Hoja de corte'}${fechaTxt ? ' · ' + fechaTxt : ''}`, M, H - 8);
+    doc.text(`Página ${p} de ${tot}`, W - M, H - 8, { align: 'right' });
+  }
+  const url = doc.output('bloburl');
+  if (ventana) ventana.location.href = url; else window.open(url, '_blank');
+}
+
+// ===== ARRANQUE =====
+$('logoCab').src = LOGO_BLANCO;
+$('logoCab').onerror = () => $('logoCab').style.display = 'none';
+$('fecha').value = new Date().toISOString().slice(0, 10);
+nuevaFila(); nuevaFila(); nuevaFila();
+actualizarUtil();
+$('btnAnadir').onclick = () => { nuevaFila(); const f = $('filas').rows; f[f.length - 1].querySelector('.largo').focus(); };
+$('btnCalcular').onclick = calcular;
+$('btnPDF').onclick = hojaTaller;
+document.addEventListener('input', e => {
+  if (e.target.classList.contains('calc')) { marcarObsoleto(); actualizarUtil(); }
+});
+document.addEventListener('keydown', e => {     // Enter: siguiente campo; en el último, calcula
+  if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
+  e.preventDefault();
+  const campos = [...document.querySelectorAll('input.calc')];
+  const i = campos.indexOf(e.target);
+  if (i >= 0 && i < campos.length - 1) campos[i + 1].focus(); else if (i === campos.length - 1) calcular();
+});
+</script>
+</body>
+</html>
