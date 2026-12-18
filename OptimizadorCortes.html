@@ -9,6 +9,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script>window.ADINOR_CONFIG = { tituloModal: 'Adinor · Optimizador de cortes' };</script>
+<script src="ConfigTodos.js?v=1"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/highs@1.16.0/build/highs.js"></script>
 <style>
@@ -112,6 +114,7 @@
         <button class="btn sec" id="btnAnadir" type="button">+ Añadir medida</button>
         <button class="btn" id="btnCalcular" type="button">Calcular</button>
         <span id="estado"></span>
+        <button class="btn sec" id="btnNuevo" type="button" style="margin-left:auto">Nuevo cálculo</button>
       </div>
       <div id="error"></div>
     </div>
@@ -494,7 +497,7 @@ async function hojaTaller() {
   const XD = M + 128, ANCHO_IZQ = XD - M - 26 - 4, ANCHO_DER = W - M - XD - 24;
   const corta = (txt, ancho) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); return doc.splitTextToSize(txt || '', ancho); };
   par('Perfil / ref.', corta($('perfil').value.trim(), ANCHO_IZQ)[0], M, y);
-  par('Pedido / obra', corta($('pedido').value.trim(), ANCHO_DER)[0], XD, y, 24);
+  par('Pedido', corta($('pedido').value.trim(), ANCHO_DER)[0], XD, y, 24);
   y += 6;
   const linCli = corta($('cliente').value.trim(), ANCHO_IZQ).slice(0, 2);
   par('Cliente', linCli[0], M, y);
@@ -586,6 +589,26 @@ async function hojaTaller() {
   if (ventana) ventana.location.href = url; else window.open(url, '_blank');
 }
 
+// ===== NUEVO CÁLCULO =====
+// Vacía todo: datos, piezas (3 filas), resultado; barra/recorte/disco vuelven al valor por defecto del HTML
+function nuevoCalculo() {
+  confirmar('¿Borrar el cálculo actual y empezar uno nuevo?', () => {
+    ['perfil', 'pedido', 'cliente', 'obs'].forEach(id => $(id).value = '');
+    ['barra', 'recorte', 'disco'].forEach(id => $(id).value = $(id).defaultValue);
+    $('fecha').value = new Date().toISOString().slice(0, 10);
+    $('filas').innerHTML = '';
+    nuevaFila(); nuevaFila(); nuevaFila();
+    ultimo = null;
+    $('resultado').style.display = 'none';
+    $('resultado').classList.remove('obsoleto');
+    mostrarError('');
+    $('estado').textContent = '';
+    actualizarUtil();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    $('perfil').focus();
+  });
+}
+
 // ===== ARRANQUE =====
 $('logoCab').src = LOGO_BLANCO;
 $('logoCab').onerror = () => $('logoCab').style.display = 'none';
@@ -595,6 +618,7 @@ actualizarUtil();
 $('btnAnadir').onclick = () => { nuevaFila(); const f = $('filas').rows; f[f.length - 1].querySelector('.largo').focus(); };
 $('btnCalcular').onclick = calcular;
 $('btnPDF').onclick = hojaTaller;
+$('btnNuevo').onclick = nuevoCalculo;
 document.addEventListener('input', e => {
   if (e.target.classList.contains('calc')) { marcarObsoleto(); actualizarUtil(); }
 });
